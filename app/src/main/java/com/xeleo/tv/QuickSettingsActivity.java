@@ -408,12 +408,29 @@ public class QuickSettingsActivity extends Activity {
 
     private void open(Intent intent) {
         try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(single(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException | SecurityException e) {
             startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
         finish();
         overridePendingTransition(0, 0);
+    }
+
+    /**
+     * The intent aimed at one screen when several answer it, so Android doesn't ask "Open with…": on Amlogic boxes
+     * (Philips NeoViu) both Android TV's settings and the chip maker's (droidlogic) take Picture and Sound. Android
+     * TV's own wins, as it looks like the rest of the settings; otherwise the first one Android lists.
+     */
+    private Intent single(Intent intent) {
+        if (intent.getComponent() != null) return intent;
+        java.util.List<android.content.pm.ResolveInfo> found =
+                getPackageManager().queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        if (found.size() < 2) return intent;
+        android.content.pm.ActivityInfo pick = found.get(0).activityInfo;
+        for (android.content.pm.ResolveInfo r : found) {
+            if (r.activityInfo.packageName.equals("com.android.tv.settings")) { pick = r.activityInfo; break; }
+        }
+        return new Intent(intent).setClassName(pick.packageName, pick.name);
     }
 
     private void close() {

@@ -7,8 +7,9 @@
 #   --pair <IP:port> <code>   pair Wireless debugging first (the IP:port and code on its "pair with code" screen);
 #                             then give the TV as the IP:port on the Wireless debugging screen itself
 #   --apk <file>              install this APK (from GitHub Releases) instead of building one
-#   --replace-google-home     also turn off Google TV's home screen and its setup assistant, so the Home button
-#                             opens XELEO (on Google TV it doesn't otherwise)
+#   --replace-google-home     also turn off Google's home screen (Google TV's, or Android TV's on boxes such as the
+#                             Philips NeoViu) and its setup assistant, so the Home button opens XELEO (it doesn't
+#                             otherwise: those launchers claim Home with a higher priority than any app can)
 #   --restore-google-home     only turn Google TV's home screen and setup assistant back on, and stop
 # Examples:
 #   ./install.sh 192.168.1.50 --replace-google-home
@@ -29,8 +30,10 @@ while [ $# -gt 0 ]; do
 done
 case "$TV" in *:*|emulator-*) DEV="$TV" ;; *) DEV="$TV:5555" ;; esac
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows: don't rewrite /data/... paths
-GOOGLE_HOME=com.google.android.apps.tv.launcherx
+GOOGLE_HOME="com.google.android.apps.tv.launcherx com.google.android.tvlauncher"   # Google TV's, Android TV's
 GOOGLE_SETUP=com.google.android.tungsten.setupwraith
+# Run on the TV: <pm command> on each of Google's home screens and its setup assistant that this TV has.
+on_google() { echo "for p in $GOOGLE_HOME $GOOGLE_SETUP; do pm path \$p >/dev/null 2>&1 && pm $1 \$p; done; true"; }
 
 SDK="${ANDROID_HOME:-${LOCALAPPDATA:-$HOME}/Android/Sdk}"
 ADB="$SDK/platform-tools/adb"
@@ -46,7 +49,7 @@ echo "If the TV asks \"Allow USB debugging?\", accept it."
 A=("$ADB" -s "$DEV" shell)
 
 if [ "$RESTORE" = 1 ]; then
-  "${A[@]}" "pm enable $GOOGLE_HOME; pm enable $GOOGLE_SETUP" >/dev/null
+  "${A[@]}" "$(on_google enable)" >/dev/null
   "${A[@]}" input keyevent KEYCODE_HOME
   echo "Google TV's home screen and setup assistant are back on."
   exit 0
@@ -108,7 +111,7 @@ fi
 if [ "$REPLACE" = 1 ]; then
   # In one shell command on the TV: with only Google's home screen off, its setup assistant takes the Home
   # button (a black screen) and Wireless debugging can drop before the rest gets there.
-  "${A[@]}" "pm disable-user --user 0 $GOOGLE_HOME; pm disable-user --user 0 $GOOGLE_SETUP; cmd role add-role-holder android.app.role.HOME com.xeleo.tv; cmd package set-home-activity --user 0 com.xeleo.tv/.HomeActivity" >/dev/null 2>&1 || true
+  "${A[@]}" "$(on_google 'disable-user --user 0'); cmd role add-role-holder android.app.role.HOME com.xeleo.tv; cmd package set-home-activity --user 0 com.xeleo.tv/.HomeActivity" >/dev/null 2>&1 || true
 fi
 "${A[@]}" cmd package set-home-activity --user 0 com.xeleo.tv/.HomeActivity
 "${A[@]}" cmd role add-role-holder android.app.role.HOME com.xeleo.tv >/dev/null 2>&1 || true
