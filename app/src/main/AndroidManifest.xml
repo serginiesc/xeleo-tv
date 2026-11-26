@@ -30,6 +30,8 @@
         <intent><action android:name="android.settings.DISPLAY_SETTINGS" /></intent>
         <intent><action android:name="android.settings.SOUND_SETTINGS" /></intent>
         <intent><action android:name="android.settings.APPLICATION_SETTINGS" /></intent>
+        <!-- Android TV's classic launcher: where it is, XeleoService times the Home key itself. -->
+        <package android:name="com.google.android.tvlauncher" />
     </queries>
 
     <application

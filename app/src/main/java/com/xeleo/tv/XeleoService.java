@@ -103,6 +103,7 @@ public class XeleoService extends AccessibilityService {
         alerts = new GameAlerts(this);
         inputs = new InputWatcher(this);
         inputs.start();
+        ownHome = classicAndroidTv();
     }
 
     @Override
@@ -115,6 +116,28 @@ public class XeleoService extends AccessibilityService {
         inputs = null;
         running = null;
         return super.onUnbind(intent);
+    }
+
+    /**
+     * Whether XELEO times the Home key itself: on Android TV's classic launcher (the Philips NeoViu) a long press on
+     * Home opens the system's "all apps", which is Settings' list once that launcher is off, and the remote sends no
+     * repeats to tell a long press by. There Home is taken whole: a short press goes home, a long one opens quick settings.
+     */
+    private boolean ownHome;
+    private boolean homeLong;
+    private final Runnable homeHeld = () -> {
+        homeLong = true;
+        HomeActivity.openQuickSettings(this);
+    };
+
+    private boolean classicAndroidTv() {
+        try {
+            getPackageManager().getPackageInfo("com.google.android.tvlauncher",
+                    android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     /** The settings button on a TCL remote (RC902V): a key of TCL's own, which its system ignores without its launcher. */
@@ -140,8 +163,22 @@ public class XeleoService extends AccessibilityService {
                 return true;
             }
         }
-        if (key == KeyEvent.KEYCODE_SETTINGS || key == KeyEvent.KEYCODE_NOTIFICATION || key == TCL_SETTINGS) {
+        // The Philips NeoViu's remote has no settings key; its Menu key sends ALL_APPS, which Android TV hands to the
+        // system's home app (its settings, once Google's launcher is off), not to XELEO.
+        if (key == KeyEvent.KEYCODE_SETTINGS || key == KeyEvent.KEYCODE_NOTIFICATION || key == TCL_SETTINGS
+                || key == KeyEvent.KEYCODE_ALL_APPS) {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) HomeActivity.openQuickSettings(this);
+            return true;
+        }
+        if (ownHome && key == KeyEvent.KEYCODE_HOME) {
+            if (down && event.getRepeatCount() == 0) {
+                homeLong = false;
+                handler.postDelayed(homeHeld, 500);
+            } else if (!down) {
+                handler.removeCallbacks(homeHeld);
+                // Injected by the system, this Home doesn't come back through here.
+                if (!homeLong && !event.isCanceled()) performGlobalAction(GLOBAL_ACTION_HOME);
+            }
             return true;
         }
         // Long press on Home opens quick settings, as on Google TV. The short press passes through untouched;
