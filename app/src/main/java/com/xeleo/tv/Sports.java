@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -759,7 +760,29 @@ final class Sports {
         }
     }
 
+    private static final String ESPN = "https://site.api.espn.com/", ESPN_WEB = "https://site.web.api.espn.com/";
+    /** Set once ESPN's usual host has refused us: from then on its twin is asked first. */
+    private static volatile boolean espnWebFirst;
+
+    /**
+     * A JSON document. ESPN's usual host answers 403 on some networks (seen on a home line in Mexico, with any
+     * client) while its twin, with the same paths and answers, does not: one stands in for the other.
+     */
     static JSONObject get(String url) throws Exception {
+        if (!url.startsWith(ESPN)) return fetchJson(url);
+        String web = ESPN_WEB + url.substring(ESPN.length());
+        boolean webFirst = espnWebFirst;
+        try {
+            return fetchJson(webFirst ? web : url);
+        } catch (Exception first) {
+            Log.w("XeleoSports", "ESPN " + (webFirst ? "web" : "site") + " failed: " + first);
+            JSONObject d = fetchJson(webFirst ? url : web);
+            espnWebFirst = !webFirst;
+            return d;
+        }
+    }
+
+    private static JSONObject fetchJson(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(10000);
