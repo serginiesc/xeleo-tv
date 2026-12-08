@@ -413,6 +413,15 @@ final class Sports {
         return false;
     }
 
+    /**
+     * A game not yet started whose time has come (from a minute before, for two hours: one put off stops counting).
+     * Without this, the quarter of an hour the answer is kept for left "Por empezar" on a game already being played.
+     */
+    private static boolean anyDue(List<Game> games, long now) {
+        for (Game g : games) if ("pre".equals(g.state) && now >= g.start - 60_000 && now < g.start + 2 * 3_600_000L) return true;
+        return false;
+    }
+
     /** Your team plays this game: the same sport and its ESPN id (an id holds across a club's competitions). */
     static boolean plays(Game g, MyTeam t) {
         League l = league(t.league);
@@ -457,7 +466,8 @@ final class Sports {
         synchronized (CACHE) {
             List<Game> cached = CACHE.get(key);
             Long at = FETCHED.get(key);
-            if (cached != null && at != null && now - at < (anyLive(cached) ? 25_000 : 15 * 60_000)) return cached;
+            if (cached != null && at != null && now - at < (anyLive(cached) || anyDue(cached, now) ? 25_000 : 15 * 60_000))
+                return cached;
         }
         List<Game> games = new ArrayList<>();
         String date = new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date());
