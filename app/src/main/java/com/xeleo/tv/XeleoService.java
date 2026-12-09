@@ -141,7 +141,7 @@ public class XeleoService extends AccessibilityService {
     }
 
     /** The settings button on a TCL remote (RC902V): a key of TCL's own, which its system ignores without its launcher. */
-    private static final int TCL_SETTINGS = 4077;
+    static final int TCL_SETTINGS = 4077;
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {

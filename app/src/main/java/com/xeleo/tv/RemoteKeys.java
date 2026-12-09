@@ -38,7 +38,10 @@ final class RemoteKeys {
         prefs(c).edit().remove("k" + keyCode).apply();
     }
 
-    /** Keys that move around, go back or change the volume: never taken for an app, or the TV couldn't be used. */
+    /**
+     * Keys that move around, go back, change the volume or open quick settings: never taken for an app, or the TV
+     * couldn't be used.
+     */
     static boolean reserved(int k) {
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
@@ -47,6 +50,8 @@ final class RemoteKeys {
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_HOME: case KeyEvent.KEYCODE_POWER:
             case KeyEvent.KEYCODE_VOLUME_UP: case KeyEvent.KEYCODE_VOLUME_DOWN: case KeyEvent.KEYCODE_VOLUME_MUTE:
             case KeyEvent.KEYCODE_SETTINGS: case KeyEvent.KEYCODE_NOTIFICATION:
+            // Each remote's way to XELEO's quick settings: the Philips NeoViu's grid and a TCL's settings key.
+            case KeyEvent.KEYCODE_ALL_APPS: case XeleoService.TCL_SETTINGS:
                 return true;
             default:
                 return false;
