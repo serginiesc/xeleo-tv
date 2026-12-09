@@ -19,7 +19,8 @@ import java.util.Random;
  * stopped when Home isn't showing.
  *   Halloween (29–31 Oct): dusky sky, a full moon, bats, glowing pumpkins on the hills.
  *   Día de Muertos (1–2 Nov): papel picado, cempasúchil petals falling.
- *   Navidad (20–25 Dec): Christmas lights strung across, snow falling.
+ *   Luces (1–15 and 26–30 Dec): only the Christmas lights, over the day's own sky and greeting.
+ *   Navidad (16–25 Dec, from the first posada): Christmas lights strung across, snow falling.
  *   Año Nuevo (31 Dec – 1 Jan): fireworks, gold confetti.
  *   San Valentín (14 Feb): hearts floating up.
  *   Primavera (20–21 Mar): flowers on the hills, blossom petals in the air.
@@ -29,7 +30,7 @@ import java.util.Random;
  */
 final class SeasonView extends View {
 
-    enum Season { NONE, HALLOWEEN, MUERTOS, NAVIDAD, ANIO_NUEVO, VALENTIN, PRIMAVERA, MADRES, JULIO4, PATRIAS }
+    enum Season { NONE, HALLOWEEN, MUERTOS, LUCES, NAVIDAD, ANIO_NUEVO, VALENTIN, PRIMAVERA, MADRES, JULIO4, PATRIAS }
 
     /** A season's name for SEASON_PREVIEW ("halloween", "navidad"…), lower case without the underscore. */
     private static Season named(String p) {
@@ -62,9 +63,9 @@ final class SeasonView extends View {
             case Calendar.OCTOBER: if (d >= 29) return Season.HALLOWEEN; break;
             case Calendar.NOVEMBER: if (d <= 2) return Season.MUERTOS; break;
             case Calendar.DECEMBER:
-                if (d >= 20 && d <= 25) return Season.NAVIDAD;
+                if (d >= 16 && d <= 25) return Season.NAVIDAD;
                 if (d == 31) return Season.ANIO_NUEVO;
-                break;
+                return Season.LUCES;
             case Calendar.JANUARY: if (d == 1) return Season.ANIO_NUEVO; break;
             case Calendar.FEBRUARY: if (d == 14) return Season.VALENTIN; break;
             case Calendar.MARCH: if (d == 20 || d == 21) return Season.PRIMAVERA; break;
@@ -77,6 +78,11 @@ final class SeasonView extends View {
             case Calendar.SEPTEMBER: if (d == 15 || d == 16) return Season.PATRIAS; break;
         }
         return Season.NONE;
+    }
+
+    /** A theme that only decorates: the sky, the sun, the greeting and the game's preview stay as on any day. */
+    static boolean soft(Season s) {
+        return s == Season.LUCES;
     }
 
     /** What Home's greeting says on the theme's days, in place of "Buenas noches". */
@@ -104,7 +110,7 @@ final class SeasonView extends View {
         return s == Season.PATRIAS ? "!" : "";
     }
 
-    private static final int BATS = 7, BITS = 60, FLAGS = 11, BURSTS = 4, SPARKS = 36, BULBS = 26;
+    private static final int BATS = 7, BITS = 60, FLAGS = 11, BURSTS = 4, SPARKS = 36, SWAGS = 6, BULBS = 30;
     private static final int[] PICADO = {0xFFE91E63, 0xFFFF9800, 0xFF8E24AA, 0xFF43A047, 0xFFFFD600, 0xFF1E88E5};
     private static final int[] TRICOLOR = {0xFF006847, 0xFFF5F5F5, 0xFFCE1126};
     private static final int[] FLOWER = {0xFFFF9800, 0xFFFFB300, 0xFFFF6F00, 0xFFFFA726};
@@ -122,6 +128,8 @@ final class SeasonView extends View {
     private long lastFrame;
     private float time;
     private Shader sky, moonGlow;
+    /** One soft halo per light colour, centred at 0,0; made again when the size changes. */
+    private Shader[] glow;
 
     // Bats (Halloween).
     private final float[] bx = new float[BATS], by = new float[BATS], bv = new float[BATS], bs = new float[BATS],
@@ -142,6 +150,10 @@ final class SeasonView extends View {
     private final int[] burstColor = new int[BURSTS];
     private int[] fireColors;
     private float nextBurst;
+    // Santa's sleigh, crossing the night sky now and then (Luces, Navidad).
+    private static final float SANTA_SECONDS = 18f;
+    private boolean night;
+    private float santaT = -1, nextSanta;
 
     private final boolean light;
     private final long frameMs;
@@ -164,6 +176,11 @@ final class SeasonView extends View {
         invalidate();
     }
 
+    /** Whether Home's sky is the night one: Santa only flies then. */
+    void setNight(boolean n) {
+        night = n;
+    }
+
     void setRunning(boolean run) {
         running = run;
         lastFrame = 0;
@@ -182,6 +199,7 @@ final class SeasonView extends View {
 
     private void build(int w, int h) {
         built = true;
+        glow = null;
         bits = 0;
         fireColors = null;
         rising = false;
@@ -230,6 +248,8 @@ final class SeasonView extends View {
         for (int i = 0; i < bits; i++) newBit(i, w, h, true);
         for (int b = 0; b < BURSTS; b++) burstAge[b] = 99;
         nextBurst = 0.5f;
+        santaT = -1;
+        nextSanta = 12 + random.nextFloat() * 15;
     }
 
     private void bits(int n, int[] colors, int shape, boolean up) {
@@ -276,6 +296,7 @@ final class SeasonView extends View {
         switch (season) {
             case HALLOWEEN: drawHalloween(c, w, h, dt); break;
             case MUERTOS: garlandFlags(c, w, h, PICADO); break;
+            case LUCES:
             case NAVIDAD: garlandLights(c, w, h); break;
             case PRIMAVERA: flowers(c, w, h, BLOSSOM, false); break;
             case MADRES: flowers(c, w, h, new int[]{0xFFE53935, 0xFFF06292, 0xFFFFFFFF}, true); break;
@@ -283,6 +304,7 @@ final class SeasonView extends View {
             case PATRIAS: garlandFlags(c, w, h, TRICOLOR); break;
             default: break;
         }
+        if (night && (season == Season.LUCES || season == Season.NAVIDAD)) santa(c, w, h, dt);
         if (fireColors != null) fireworks(c, w, h, dt);
         if (bits > 0) drawBits(c, w, h, dt);
 
@@ -451,21 +473,173 @@ final class SeasonView extends View {
         }
     }
 
-    /** Christmas lights on the string, each glowing and blinking slowly in its own time. */
+    /** The lights' wire at x: swags hung from the top edge, the whole width, above the tabs and the clock. */
+    private float wireY(float x, int w, int h) {
+        float t = x * SWAGS / w;
+        t -= (float) Math.floor(t);
+        return h * 0.002f + h * 0.02f * 4 * t * (1 - t);
+    }
+
+    /**
+     * Christmas lights along the top of the screen, each glowing and blinking slowly in its own time: clear of the
+     * sun, the tabs and the clock, and ending at the screen's edges, not in mid-air.
+     */
     private void garlandLights(Canvas c, int w, int h) {
-        float span = w * 0.79f, r = h * 0.009f;
-        drawString(c, span, h);
-        for (int i = 0; i < BULBS; i++) {
-            float x = span * (i + 0.5f) / BULBS, y = stringY(x, span, h) + r * 1.6f;
-            float on = 0.55f + 0.45f * (float) Math.sin(time * 2.2f + i * 1.9f);
-            int col = LIGHTS[i % LIGHTS.length];
-            paint.setColor(((int) (90 * on) << 24) | (col & 0x00FFFFFF));
-            c.drawCircle(x, y, r * 2.6f, paint);
-            paint.setColor(((int) (140 + 115 * on) << 24) | (col & 0x00FFFFFF));
-            c.drawOval(x - r * 0.75f, y - r, x + r * 0.75f, y + r * 1.1f, paint);
-            paint.setColor(0xFF37474F);
-            c.drawRect(x - r * 0.4f, y - r * 1.5f, x + r * 0.4f, y - r * 0.85f, paint);
+        float r = h * 0.009f, halo = r * 3f;
+        if (glow == null) {
+            glow = new Shader[LIGHTS.length];
+            for (int i = 0; i < glow.length; i++) {
+                int col = LIGHTS[i] & 0x00FFFFFF;
+                glow[i] = new RadialGradient(0, 0, halo, new int[]{0x99000000 | col, 0x33000000 | col, col},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+            }
         }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(h * 0.002f);
+        paint.setColor(0xFF263238);
+        path.reset();
+        int steps = SWAGS * 12;
+        for (int i = 0; i <= steps; i++) {
+            float x = w * i / (float) steps, y = wireY(Math.min(x, w - 0.01f), w, h);
+            if (i % 12 == 0) y = h * 0.002f;   // the peg between two swags
+            if (i == 0) path.moveTo(x, y);
+            else path.lineTo(x, y);
+        }
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < BULBS; i++) {
+            float x = w * (i + 0.5f) / BULBS, y = wireY(x, w, h);
+            float on = 0.6f + 0.4f * (float) Math.sin(time * 1.6f + i * 1.9f);
+            int k = i % LIGHTS.length, col = LIGHTS[k] & 0x00FFFFFF;
+            float cy = y + r * 1.75f;   // the glass's centre, under its socket
+            c.save();
+            c.translate(x, cy);
+            paint.setShader(glow[k]);
+            paint.setAlpha((int) (255 * on));
+            c.drawCircle(0, 0, halo, paint);
+            paint.setShader(null);
+            c.restore();
+            paint.setColor(0xFF263238);
+            c.drawRect(x - r * 0.42f, y - r * 0.1f, x + r * 0.42f, y + r * 0.7f, paint);
+            paint.setColor(((int) (190 + 65 * on) << 24) | col);
+            c.drawOval(x - r * 0.8f, cy - r * 1.15f, x + r * 0.8f, cy + r * 1.25f, paint);
+            paint.setColor(((int) (150 * on) << 24) | 0xFFFFFF);
+            c.drawOval(x - r * 0.45f, cy - r * 0.8f, x - r * 0.05f, cy - r * 0.1f, paint);
+        }
+    }
+
+    // ---------------------------------------------------------------- Santa
+
+    /**
+     * Santa's sleigh and three reindeer crossing from left to right, between the lights and the greeting, in a low
+     * arc; the first pass a few seconds after Home shows, then one every three to five minutes, like the comet.
+     */
+    private void santa(Canvas c, int w, int h, float dt) {
+        if (santaT < 0) {
+            nextSanta -= dt;
+            if (nextSanta > 0) return;
+            santaT = 0;
+        }
+        santaT += dt;
+        float k = santaT / SANTA_SECONDS;
+        if (k >= 1) {
+            santaT = -1;
+            nextSanta = 180 + random.nextFloat() * 120;
+            return;
+        }
+        float u = h * 0.017f, gap = u * 3.6f, train = u * 22;
+        float x = -u * 2 + (w + train + u * 2) * k;
+        float y = h * 0.3f - h * 0.025f * (float) Math.sin(Math.PI * k);
+        int ink = 0xF0FFF4DC;
+        float sx = x - u * 1.6f - gap * 3 - u * 0.4f, sy = y + (float) Math.sin(time * 3f + 2.7f) * u * 0.25f;
+
+        // The reins, from the sleigh to the lead reindeer.
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(u * 0.08f);
+        paint.setColor(0x99FFF4DC);
+        c.drawLine(sx + u * 1.6f, sy - u * 0.3f, x - u * 1.6f, y - u * 0.2f, paint);
+        paint.setStyle(Paint.Style.FILL);
+
+        for (int i = 0; i < 3; i++) {
+            float rx = x - u * 1.6f - gap * i, ry = y + (float) Math.sin(time * 3f + i * 0.9f) * u * 0.25f;
+            reindeer(c, rx, ry, u, (float) Math.sin(time * 7f + i * 1.1f), ink);
+            if (i == 0) {   // the lead one's red nose
+                paint.setColor(0x55FF5252);
+                c.drawCircle(rx + u * 1.95f, ry - u * 0.95f, u * 0.55f, paint);
+                paint.setColor(0xFFFF5252);
+                c.drawCircle(rx + u * 1.95f, ry - u * 0.95f, u * 0.2f, paint);
+            }
+        }
+
+        // A trail of gold sparkles behind the sleigh.
+        for (int i = 0; i < 10; i++) {
+            float a = (1 - i / 10f) * (0.5f + 0.5f * (float) Math.sin(time * 9f + i * 2.1f));
+            paint.setColor(((int) (230 * a) << 24) | 0xFFD54F);
+            c.drawCircle(sx - u * 2.4f - i * u * 1.1f, sy + u * 0.3f + (float) Math.sin(time * 4f + i * 1.3f) * u * 0.5f,
+                    u * 0.16f, paint);
+        }
+
+        // The sack and Santa, then the sleigh over them.
+        paint.setColor(0xFFB98A5A);
+        c.drawCircle(sx - u * 0.9f, sy - u * 0.5f, u * 0.65f, paint);
+        paint.setColor(0xFFE53935);
+        c.drawCircle(sx + u * 0.2f, sy - u * 0.45f, u * 0.6f, paint);
+        path.reset();
+        path.moveTo(sx, sy - u * 1.4f);
+        path.lineTo(sx + u * 0.65f, sy - u * 1.42f);
+        path.lineTo(sx - u * 0.3f, sy - u * 2f);
+        path.close();
+        c.drawPath(path, paint);
+        paint.setColor(0xFFFFFFFF);
+        c.drawCircle(sx - u * 0.3f, sy - u * 2f, u * 0.15f, paint);
+        c.drawCircle(sx + u * 0.4f, sy - u * 1.02f, u * 0.3f, paint);   // the beard
+        paint.setColor(0xFFFFDBC0);
+        c.drawCircle(sx + u * 0.33f, sy - u * 1.2f, u * 0.3f, paint);
+        paint.setColor(ink);
+        path.reset();
+        path.moveTo(sx - u * 1.6f, sy - u * 0.9f);
+        path.quadTo(sx - u * 1.9f, sy + u * 0.5f, sx - u, sy + u * 0.55f);
+        path.lineTo(sx + u * 1.2f, sy + u * 0.55f);
+        path.quadTo(sx + u * 2f, sy + u * 0.5f, sx + u * 1.9f, sy - u * 0.5f);
+        path.quadTo(sx + u * 1.5f, sy, sx + u * 0.9f, sy - u * 0.05f);
+        path.lineTo(sx - u * 0.9f, sy - u * 0.05f);
+        path.quadTo(sx - u * 1.2f, sy - u * 0.1f, sx - u * 1.6f, sy - u * 0.9f);
+        path.close();
+        c.drawPath(path, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(u * 0.14f);
+        path.reset();
+        path.moveTo(sx - u * 1.7f, sy + u);
+        path.lineTo(sx + u * 1.5f, sy + u);
+        path.quadTo(sx + u * 2.3f, sy + u, sx + u * 2.2f, sy + u * 0.3f);
+        c.drawPath(path, paint);
+        c.drawLine(sx - u, sy + u * 0.55f, sx - u, sy + u, paint);
+        c.drawLine(sx + u, sy + u * 0.55f, sx + u, sy + u, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** A reindeer facing right, its body centred at (x, y); gallop goes from -1 (legs gathered) to 1 (stretched). */
+    private void reindeer(Canvas c, float x, float y, float u, float gallop, int color) {
+        paint.setColor(color);
+        c.drawOval(x - u * 1.1f, y - u * 0.42f, x + u * 1.1f, y + u * 0.42f, paint);
+        c.drawOval(x + u * 1.15f, y - u * 1.2f, x + u * 1.95f, y - u * 0.75f, paint);
+        c.drawCircle(x - u * 1.15f, y - u * 0.2f, u * 0.18f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(u * 0.45f);
+        c.drawLine(x + u * 0.85f, y - u * 0.15f, x + u * 1.35f, y - u * 0.85f, paint);
+        paint.setStrokeWidth(u * 0.13f);
+        c.drawLine(x + u * 1.4f, y - u * 1.15f, x + u * 1.15f, y - u * 1.8f, paint);
+        c.drawLine(x + u * 1.27f, y - u * 1.5f, x + u * 0.95f, y - u * 1.55f, paint);
+        c.drawLine(x + u * 1.55f, y - u * 1.15f, x + u * 1.6f, y - u * 1.75f, paint);
+        paint.setStrokeWidth(u * 0.2f);
+        float reach = u * 0.6f * gallop, foot = y + u * (1.15f - 0.25f * gallop);
+        c.drawLine(x + u * 0.8f, y + u * 0.25f, x + u * 1.3f + reach, foot, paint);
+        c.drawLine(x + u * 0.6f, y + u * 0.25f, x + u * 0.8f + reach, foot + u * 0.05f, paint);
+        c.drawLine(x - u * 0.8f, y + u * 0.25f, x - u * 1.3f - reach, foot, paint);
+        c.drawLine(x - u * 0.6f, y + u * 0.25f, x - u * 0.8f - reach, foot + u * 0.05f, paint);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     // ---------------------------------------------------------------- flowers, stars, fireworks

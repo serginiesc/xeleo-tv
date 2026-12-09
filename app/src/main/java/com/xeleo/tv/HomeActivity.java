@@ -667,9 +667,10 @@ public class HomeActivity extends Activity {
         // The season's theme, unless your team plays (game day goes first).
         SeasonView.Season season = heroMoment != GameDay.Moment.NONE ? SeasonView.Season.NONE : SeasonView.today(this);
         seasonView.setSeason(season);
+        seasonView.setNight(phase == Scenery.Phase.NIGHT);
         // On game day the sun would show through the photo; on Halloween the theme brings its own big moon, and on
         // Día de Muertos it would peek out behind the papel picado.
-        boolean noSun = heroMoment != GameDay.Moment.NONE || season != SeasonView.Season.NONE;
+        boolean noSun = heroMoment != GameDay.Moment.NONE || !noTheme(season);
         if (phase == shownPhase && kind == shownKind && noSun == shownNoSun) return;
         shownPhase = phase;
         shownKind = kind;
@@ -689,6 +690,11 @@ public class HomeActivity extends Activity {
             out.setImageBitmap(null);
         }
         showingA = !showingA;
+    }
+
+    /** No season's theme, or one that only decorates. */
+    private static boolean noTheme(SeasonView.Season s) {
+        return s == SeasonView.Season.NONE || SeasonView.soft(s);
     }
 
     private void cycleWallpaper() {
@@ -795,7 +801,7 @@ public class HomeActivity extends Activity {
         }
         // Up to three days before your team's game, a soft preview; a season's theme goes first until the day itself.
         if (m == GameDay.Moment.NONE && mine == null && preview == null && next != null && Sports.enabled(this)
-                && GameDay.moment(next, abbr) == GameDay.Moment.PREVIEW && SeasonView.today(this) == SeasonView.Season.NONE) {
+                && GameDay.moment(next, abbr) == GameDay.Moment.PREVIEW && noTheme(SeasonView.today(this))) {
             game = next;
             m = GameDay.Moment.PREVIEW;
         }
