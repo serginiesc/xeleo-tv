@@ -152,7 +152,7 @@ final class SeasonView extends View {
     private float nextBurst;
     // Santa's sleigh, crossing the night sky now and then (Luces, Navidad).
     private static final float SANTA_SECONDS = 18f;
-    private boolean night;
+    private boolean night, game;
     private float santaT = -1, nextSanta;
 
     private final boolean light;
@@ -179,6 +179,11 @@ final class SeasonView extends View {
     /** Whether Home's sky is the night one: Santa only flies then. */
     void setNight(boolean n) {
         night = n;
+    }
+
+    /** Whether a game has taken Home (its photo and score): the lights stay, Santa waits. */
+    void setGame(boolean g) {
+        game = g;
     }
 
     void setRunning(boolean run) {
@@ -304,7 +309,7 @@ final class SeasonView extends View {
             case PATRIAS: garlandFlags(c, w, h, TRICOLOR); break;
             default: break;
         }
-        if (night && (season == Season.LUCES || season == Season.NAVIDAD)) santa(c, w, h, dt);
+        if (night && !game && (season == Season.LUCES || season == Season.NAVIDAD)) santa(c, w, h, dt);
         if (fireColors != null) fireworks(c, w, h, dt);
         if (bits > 0) drawBits(c, w, h, dt);
 

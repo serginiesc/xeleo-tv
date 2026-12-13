@@ -196,14 +196,15 @@ public class HomeActivity extends Activity {
         root.addView(ambient, new FrameLayout.LayoutParams(-1, -1));
         precip = new PrecipView(this);
         root.addView(precip, new FrameLayout.LayoutParams(-1, -1));
-        // Halloween and Día de Muertos over the sky, on their days (SeasonView).
-        seasonView = new SeasonView(this);
-        seasonView.setVisibility(View.GONE);
-        root.addView(seasonView, new FrameLayout.LayoutParams(-1, -1));
         // Game day: your team's colour over the sky and a photo from its news.
         backdrop = new GameDay.Backdrop(this);
         backdrop.setVisibility(View.GONE);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        // Halloween and Día de Muertos over the sky, on their days (SeasonView). Over the game's backdrop, which only
+        // December's lights share the screen with: a full theme is off while a game takes Home.
+        seasonView = new SeasonView(this);
+        seasonView.setVisibility(View.GONE);
+        root.addView(seasonView, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -664,8 +665,9 @@ public class HomeActivity extends Activity {
             wallpaperButton.setText(pinnedPhase == null ? "Fondo: Auto" : "Fondo: " + Scenery.label(pinnedPhase));
             styleGlassButton(wallpaperButton, wallpaperButton.hasFocus());
         }
-        // The season's theme, unless your team plays (game day goes first).
-        SeasonView.Season season = heroMoment != GameDay.Moment.NONE ? SeasonView.Season.NONE : SeasonView.today(this);
+        // The season's theme, unless your team plays (game day goes first); one that only decorates stays on with it.
+        SeasonView.Season season = SeasonView.today(this);
+        if (heroMoment != GameDay.Moment.NONE && !SeasonView.soft(season)) season = SeasonView.Season.NONE;
         seasonView.setSeason(season);
         seasonView.setNight(phase == Scenery.Phase.NIGHT);
         // On game day the sun would show through the photo; on Halloween the theme brings its own big moon, and on
@@ -821,6 +823,7 @@ public class HomeActivity extends Activity {
         boolean was = heroMoment != GameDay.Moment.NONE;
         heroMoment = m;
         boolean on = m != GameDay.Moment.NONE;
+        seasonView.setGame(on && m != GameDay.Moment.PREVIEW);   // Santa doesn't fly over the score
         if (on != was) updateScenery(false);   // the sky without its sun or moon on game day, and back
         hero.setVisibility(on ? View.VISIBLE : View.GONE);
         greeting.setVisibility(on && m != GameDay.Moment.PREVIEW ? View.GONE : View.VISIBLE);
