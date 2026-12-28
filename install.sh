@@ -111,6 +111,13 @@ fi
 
 "${A[@]}" pm grant com.xeleo.tv android.permission.ACCESS_FINE_LOCATION
 "${A[@]}" cmd notification allow_listener com.xeleo.tv/com.xeleo.tv.MediaListener
+# A TCL lets an app's services start by themselves only with its own "auto start" permission; without it the helper
+# service stays listed but not connected (after an update, or once the TV closes XELEO), and Home goes to Google's.
+"${A[@]}" appops set com.xeleo.tv AUTO_START allow >/dev/null 2>&1 || true
+# Off and on again, so the service connects now even if it was refused a moment ago.
+"${A[@]}" settings put secure enabled_accessibility_services '""'
+"${A[@]}" settings put secure accessibility_enabled 0
+sleep 2
 "${A[@]}" settings put secure enabled_accessibility_services com.xeleo.tv/.XeleoService
 "${A[@]}" settings put secure accessibility_enabled 1
 "${A[@]}" settings put secure screensaver_components com.xeleo.tv/com.xeleo.tv.SceneryDream
