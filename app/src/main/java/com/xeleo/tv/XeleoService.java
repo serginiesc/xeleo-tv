@@ -104,6 +104,83 @@ public class XeleoService extends AccessibilityService {
         inputs = new InputWatcher(this);
         inputs.start();
         ownHome = classicAndroidTv();
+        homeElsewhere = homeIsElsewhere();
+        // The TV has just come on showing Google's home screen: XELEO goes over it. Only then: the service also
+        // reconnects later (an update, Android restarting it), and that mustn't pull anyone out of an app.
+        if (homeElsewhere && android.os.SystemClock.elapsedRealtime() < 180_000) handler.postDelayed(this::goHome, 1500);
+    }
+
+    // ---------------------------------------------------------------- Home, with Google's home screen left on
+    //
+    // Google TV's assistant (Gemini) takes the account from Google's own home screen: with that app turned off it
+    // closes as soon as it opens ("AccountIdMissing"). So that app may stay on, and then Android sends Home to it,
+    // whatever home screen is chosen. XELEO keeps Home from here instead: the Home key opens XELEO, and Google's
+    // home screen is covered whenever it comes up by itself (Back out of an app, or the TV coming on) — but not when
+    // the assistant has just been asked something, since it shows some of its answers there.
+
+    private static final String ASSISTANT = "com.google.android.katniss";
+    private static final long ASSISTANT_MS = 45_000;
+    /** Home would open another home screen than XELEO; looked up again at every press of Home. */
+    private boolean homeElsewhere;
+    private boolean homeTaken;
+    /** When the assistant was last on screen or asked for, in uptimeMillis. */
+    private static volatile long assistantAt = -ASSISTANT_MS;
+    /** Google's home screen is on screen because the assistant sent the person there: it is left alone. */
+    private static volatile boolean googleHomeAllowed;
+
+    /** XELEO's Home is on screen again: the next time Google's comes up by itself, it is covered. */
+    static void homeShown() {
+        googleHomeAllowed = false;
+    }
+
+    /**
+     * With Google TV's home screen turned off (install.sh --replace-google-home) the assistant closes as it opens,
+     * without a word: says why, on Home's Gemini button and on the remote's microphone. True if it had to.
+     */
+    static boolean assistantNotice(android.content.Context c) {
+        try {
+            if (c.getPackageManager().getApplicationInfo("com.google.android.apps.tv.launcherx",
+                    android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).enabled) return false;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;   // not a Google TV
+        }
+        android.widget.Toast.makeText(c, "Gemini necesita el inicio de Google prendido. "
+                + "Vuelve a instalar XELEO con --restore-google-home.", android.widget.Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    /** Home's Gemini button was pressed. */
+    static void assistantAsked() {
+        assistantAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    private static boolean googleHome(String pkg) {
+        return "com.google.android.apps.tv.launcherx".equals(pkg) || "com.google.android.tvlauncher".equals(pkg);
+    }
+
+    private boolean homeIsElsewhere() {
+        try {
+            android.content.pm.ResolveInfo r = getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            return r != null && r.activityInfo != null && !getPackageName().equals(r.activityInfo.packageName);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** XELEO's Home: Android's own way where that leads here, and XELEO opened by name where it leads to Google's. */
+    private void goHome() {
+        if (homeElsewhere) {
+            try {
+                // Without ACTION_MAIN, so it doesn't stand in for the home screen the assistant answers to.
+                startActivity(new Intent(this, HomeActivity.class).addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                return;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        performGlobalAction(GLOBAL_ACTION_HOME);
     }
 
     @Override
@@ -170,14 +247,23 @@ public class XeleoService extends AccessibilityService {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) HomeActivity.openQuickSettings(this);
             return true;
         }
-        if (ownHome && key == KeyEvent.KEYCODE_HOME) {
+        if (key == KeyEvent.KEYCODE_ASSIST || key == KeyEvent.KEYCODE_VOICE_ASSIST || key == KeyEvent.KEYCODE_SEARCH) {
+            assistantAsked();   // the remote's microphone; the key itself goes on to the assistant
+            if (down && event.getRepeatCount() == 0) assistantNotice(this);
+            return false;
+        }
+        if (key == KeyEvent.KEYCODE_HOME && down && event.getRepeatCount() == 0) {
+            homeElsewhere = homeIsElsewhere();
+            homeTaken = ownHome || homeElsewhere;
+        }
+        if (homeTaken && key == KeyEvent.KEYCODE_HOME) {
             if (down && event.getRepeatCount() == 0) {
                 homeLong = false;
                 handler.postDelayed(homeHeld, 500);
             } else if (!down) {
                 handler.removeCallbacks(homeHeld);
                 // Injected by the system, this Home doesn't come back through here.
-                if (!homeLong && !event.isCanceled()) performGlobalAction(GLOBAL_ACTION_HOME);
+                if (!homeLong && !event.isCanceled()) goHome();
             }
             return true;
         }
@@ -194,6 +280,21 @@ public class XeleoService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.getPackageName() == null) return;
         String pkg = event.getPackageName().toString();
+        if (ASSISTANT.equals(pkg)) {
+            assistantAsked();
+        } else if (googleHome(pkg)) {
+            if (!googleHomeAllowed) {
+                if (android.os.SystemClock.uptimeMillis() - assistantAt < ASSISTANT_MS) {
+                    googleHomeAllowed = true;
+                } else {
+                    homeElsewhere = true;
+                    goHome();
+                    return;
+                }
+            }
+        } else if (!"com.android.systemui".equals(pkg)) {
+            googleHomeAllowed = false;
+        }
         if (!"com.android.systemui".equals(pkg)) foreground = pkg;
         if (pkg.equals(lastApp) || pkg.equals(getPackageName())) return;
         Boolean app = launchable.get(pkg);

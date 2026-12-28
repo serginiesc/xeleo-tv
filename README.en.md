@@ -55,6 +55,9 @@ The app itself is in Spanish; screen names below are given as they appear on the
     uninstall or open its info.
   - The **Agregar (Add)** button, at the end of the row, goes to All apps.
 - **Recents:** the last apps you opened, whether from Home, the remote or Gemini.
+- **Hide what you don't use:** in Todas las apps, hold OK on an app and pick "Ocultar" (it stays installed; "Ver
+  ocultas", at the end, brings it back). Personalizar takes Gemini's tab and button off Home, and Deportes hides
+  the scores: Home, the alerts and the screensaver don't say how a game goes or ended, in case you watch it later.
 - **Player:** what's playing on Spotify, YouTube, etc., with previous / pause / next, on Home and in the quick
   menu.
 
@@ -164,21 +167,26 @@ On the computer (Git Bash on Windows), with Android's
 one (that needs JDK 17 and the SDK).
 
 ```bash
-./install.sh 192.168.1.50 --apk XELEO-TV.apk --replace-google-home
+./install.sh 192.168.1.50 --apk XELEO-TV.apk
 ```
 
 For the Chromecast, the first time add the pairing (the IP:port and code on the pairing screen; the TV itself is
 the IP:port on the Wireless debugging screen):
 
 ```bash
-./install.sh 192.168.1.60:37253 --pair 192.168.1.60:46101 189303 --apk XELEO-TV.apk --replace-google-home
+./install.sh 192.168.1.60:37253 --pair 192.168.1.60:46101 189303 --apk XELEO-TV.apk
 ```
 
 The script installs XELEO and sets it as the home screen, screensaver and remote service, with notification
-access. `--replace-google-home` also turns off Google TV's home screen and its setup assistant, **both in one
-step**: with only the home screen off, the assistant takes the Home button (a black screen), and on the
-Chromecast Wireless debugging drops before the rest is done. `./install.sh <tv> --restore-google-home` turns
-them back on.
+access. Google's home screen stays on and XELEO's service keeps the Home button: it opens XELEO itself and covers
+Google's home screen when that comes up by itself (backing out of an app or turning the TV on, it may show for a
+moment). That keeps Google TV's assistant working (Gemini and voice search), which closes as soon as it opens
+with Google's home screen off. Tested on an onn 4K with Google TV.
+
+To turn it off instead, add `--replace-google-home`: it turns off Google's home screen and its setup assistant,
+**both in one step** (with only the home screen off, the setup assistant takes the Home button, a black screen,
+and on the Chromecast Wireless debugging drops before the rest is done). In exchange, Gemini and voice stop
+working. `./install.sh <tv> --restore-google-home` turns them back on.
 
 Before installing it saves your settings to `respaldo-tv-<IP>.json` and, if it had to install from scratch (for
 example, if the previous version was signed with another key), puts them back by itself. It also works with the
@@ -202,14 +210,17 @@ adb shell pm grant com.xeleo.tv android.permission.ACCESS_FINE_LOCATION
 adb shell "pm disable-user --user 0 com.google.android.apps.tv.launcherx; pm disable-user --user 0 com.google.android.tungsten.setupwraith; cmd role add-role-holder android.app.role.HOME com.xeleo.tv"
 ```
 
-Keep the last line whole, in quotes: that way it runs entirely on the TV even if the connection drops halfway.
-`pm enable` with the same names brings them back.
+The last line is optional: it turns off Google's home screen (and with it, Gemini and voice). If you use it, keep
+it whole, in quotes: that way it runs entirely on the TV even if the connection drops halfway. `pm enable` with
+the same names brings them back.
 
 ### If something goes wrong
 
 - **A black screen when you press Home:** Google's home screen got turned off but not its assistant. Get back
   into the TV (press the Assistant button and say "Open settings", or unplug it for 10 seconds) and run again with
   `--replace-google-home`, or put everything back with `--restore-google-home`.
+- **Gemini or the microphone do nothing:** Google's home screen is off. Bring it back with
+  `--restore-google-home` and install again without `--replace-google-home`.
 - **The Chromecast stops answering adb:** Wireless debugging turned off or changed port; turn it back on and use
   the new IP:port (the pairing already done still works).
 

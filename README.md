@@ -52,6 +52,9 @@ dos con Android 14; debería funcionar en otros aparatos con Google TV o Android
     forzar detención, desinstalar o abrir su información.
   - El botón **Agregar**, al final de la fila, lleva a Todas las apps.
 - **Recientes:** las últimas apps que abriste, vengan del inicio, del control o de Gemini.
+- **Ocultar lo que no usas:** en Todas las apps, mantén OK sobre una app y elige "Ocultar" (sigue instalada; "Ver
+  ocultas", al final, la regresa). En Personalizar se quitan la pestaña y el botón de Gemini, y en Deportes los
+  marcadores: el inicio, los avisos y el protector no dicen cómo va ni cómo quedó, por si ves el partido después.
 - **Reproductor:** lo que suena en Spotify, YouTube, etc., con anterior / pausa / siguiente, en el inicio y en el
   menú rápido.
 
@@ -161,21 +164,26 @@ de [Releases](https://github.com/serginiesc/xeleo-tv/releases/latest), sin compi
 (necesita JDK 17 y el SDK).
 
 ```bash
-./install.sh 192.168.1.50 --apk XELEO-TV.apk --replace-google-home
+./install.sh 192.168.1.50 --apk XELEO-TV.apk
 ```
 
 Para el Chromecast, la primera vez agrega el vínculo (la IP:puerto y el código de la pantalla de vincular; la
 tele es la IP:puerto de la pantalla de Depuración inalámbrica):
 
 ```bash
-./install.sh 192.168.1.60:37253 --pair 192.168.1.60:46101 189303 --apk XELEO-TV.apk --replace-google-home
+./install.sh 192.168.1.60:37253 --pair 192.168.1.60:46101 189303 --apk XELEO-TV.apk
 ```
 
 El script instala XELEO y lo deja como inicio, protector de pantalla y servicio del control, con acceso a
-notificaciones. `--replace-google-home` apaga además el inicio de Google TV y su asistente de configuración, **los
-dos en un solo paso**: si solo se apaga el inicio, el asistente se queda con el botón Inicio (pantalla negra) y en
-el Chromecast la Depuración inalámbrica se cae antes de terminar. `./install.sh <tele> --restore-google-home` los
-regresa.
+notificaciones. El inicio de Google se queda prendido y el servicio de XELEO conserva el botón Inicio: lo abre él
+mismo y tapa el inicio de Google cuando aparece solo (al salir de una app con Atrás o al prender la tele puede
+asomarse un instante). Así sigue funcionando el asistente de Google TV (Gemini y la búsqueda por voz), que con el
+inicio de Google apagado se cierra en cuanto abre. Probado en una onn 4K con Google TV.
+
+Si prefieres apagarlo, agrega `--replace-google-home`: apaga el inicio de Google y su asistente de configuración,
+**los dos en un solo paso** (si solo se apaga el inicio, el asistente de configuración se queda con el botón
+Inicio, pantalla negra, y en el Chromecast la Depuración inalámbrica se cae antes de terminar). A cambio, Gemini
+y la voz dejan de funcionar. `./install.sh <tele> --restore-google-home` los regresa.
 
 Antes de instalar guarda tus ajustes en `respaldo-tv-<IP>.json` y, si tuvo que instalar desde cero (por ejemplo,
 si la versión anterior estaba firmada con otra llave), los regresa solo. También sirve con el emulador:
@@ -198,14 +206,17 @@ adb shell pm grant com.xeleo.tv android.permission.ACCESS_FINE_LOCATION
 adb shell "pm disable-user --user 0 com.google.android.apps.tv.launcherx; pm disable-user --user 0 com.google.android.tungsten.setupwraith; cmd role add-role-holder android.app.role.HOME com.xeleo.tv"
 ```
 
-La última línea va completa, entre comillas: así corre entera en la tele aunque la conexión se caiga a la mitad.
-`pm enable` con los mismos nombres los regresa.
+La última línea es opcional: apaga el inicio de Google (y con él, Gemini y la voz). Si la usas, va completa, entre
+comillas: así corre entera en la tele aunque la conexión se caiga a la mitad. `pm enable` con los mismos nombres
+los regresa.
 
 ### Si algo sale mal
 
 - **Pantalla negra al picar Inicio:** se apagó el inicio de Google pero no su asistente. Vuelve a entrar a la
   tele (botón del Asistente y di "Abre configuración", o desconéctala 10 segundos) y corre otra vez con
   `--replace-google-home`, o regrésalo todo con `--restore-google-home`.
+- **Gemini o el micrófono no hacen nada:** el inicio de Google está apagado. Regrésalo con
+  `--restore-google-home` y vuelve a instalar sin `--replace-google-home`.
 - **El Chromecast deja de responder a adb:** la Depuración inalámbrica se apagó o cambió de puerto; vuelve a
   prenderla y usa la IP:puerto nueva (el vínculo ya hecho sigue sirviendo).
 

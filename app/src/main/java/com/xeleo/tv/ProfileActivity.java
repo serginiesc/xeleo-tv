@@ -82,6 +82,17 @@ public class ProfileActivity extends Activity {
             alp.topMargin = dp(8);
             card.addView(auto, alp);
         }
+        // Home's tabs that can go: Gemini here, En vivo with its own tile in quick settings.
+        TextView gemini = button(geminiLabel(), null);
+        gemini.setGravity(Gravity.CENTER_VERTICAL);
+        gemini.setPadding(dp(14), 0, dp(14), 0);
+        gemini.setOnClickListener(v -> {
+            Profile.setGeminiShown(this, !Profile.geminiShown(this));
+            gemini.setText(geminiLabel());
+        });
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, dp(40));
+        glp.topMargin = dp(8);
+        card.addView(gemini, glp);
         TextView keys = button("Botones del control (Netflix, YouTube…)", v ->
                 startActivity(new android.content.Intent(this, ButtonsActivity.class)));
         keys.setGravity(Gravity.CENTER_VERTICAL);
@@ -119,6 +130,10 @@ public class ProfileActivity extends Activity {
 
     private String autoLabel() {
         return "Cambiar de entrada al conectar algo:  " + (InputWatcher.enabled(this) ? "Encendido" : "Apagado");
+    }
+
+    private String geminiLabel() {
+        return "Gemini en el inicio (pestaña y botón):  " + (Profile.geminiShown(this) ? "Visible" : "Oculto");
     }
 
     private String seasonLabel() {

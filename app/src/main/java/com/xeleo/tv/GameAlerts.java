@@ -91,6 +91,9 @@ final class GameAlerts {
             String score = me.abbr + "  " + me.score + " – " + them.score + "  " + them.abbr;
             if ("pre".equals(lastState) && game.live()) {
                 show(game, me, "Empieza el partido", team + " vs " + them.shortName);
+            } else if (Sports.hideScores(service)) {
+                // Scores hidden: only that it is over, not how it went.
+                if (game.done() && !"post".equals(lastState)) show(game, me, "Terminó el partido", team + " vs " + them.shortName);
             } else if (game.done() && !"post".equals(lastState)) {
                 show(game, me, me.winner ? "¡Ganaron " + article(team) + "!" : "Final", score);
             } else if (game.live() && !me.score.equals(lastMine)) {

@@ -895,17 +895,18 @@ final class GameDay {
                     LinearLayout score = row();
                     score.addView(side(me, logo, 56));
                     TextView mine = text(62, 0xFFFFFFFF, medium);
-                    mine.setText(me.score);
+                    boolean hidden = Sports.hideScores(getContext());   // live, without saying how it goes
+                    mine.setText(hidden ? "" : me.score);
                     mine.setFontVariationSettings("'wght' 700");
                     mine.setShadowLayer(dp(10), 0, dp(2), 0x80000000);
                     mine.setPadding(dp(16), 0, 0, 0);
                     score.addView(mine);
                     TextView dash = text(44, 0xCCFFFFFF, light);
-                    dash.setText("–");
+                    dash.setText(hidden ? "vs" : "–");
                     dash.setPadding(dp(18), 0, dp(18), 0);
                     score.addView(dash);
                     TextView theirs = text(62, 0xD9FFFFFF, light);
-                    theirs.setText(them.score);
+                    theirs.setText(hidden ? "" : them.score);
                     theirs.setShadowLayer(dp(10), 0, dp(2), 0x80000000);
                     theirs.setPadding(0, 0, dp(18), 0);
                     score.addView(theirs);

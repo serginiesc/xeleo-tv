@@ -57,6 +57,15 @@ final class Profile {
         Weather.reset();
     }
 
+    /** Gemini's tab and button on Home; off for whoever doesn't use the assistant. */
+    static boolean geminiShown(Context c) {
+        return prefs(c).getBoolean("gemini", true);
+    }
+
+    static void setGeminiShown(Context c, boolean on) {
+        prefs(c).edit().putBoolean("gemini", on).apply();
+    }
+
     static void save(Context c, String tvName, String userName) {
         prefs(c).edit().putString("tv_name", tvName.trim()).putString("user_name", userName.trim()).apply();
     }

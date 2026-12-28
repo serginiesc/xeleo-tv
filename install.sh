@@ -8,8 +8,9 @@
 #                             then give the TV as the IP:port on the Wireless debugging screen itself
 #   --apk <file>              install this APK (from GitHub Releases) instead of building one
 #   --replace-google-home     also turn off Google's home screen (Google TV's, or Android TV's on boxes such as the
-#                             Philips NeoViu) and its setup assistant, so the Home button opens XELEO (it doesn't
-#                             otherwise: those launchers claim Home with a higher priority than any app can)
+#                             Philips NeoViu) and its setup assistant. Without it Google's stays on and XELEO's
+#                             helper service keeps the Home button for XELEO: that is what keeps Google TV's
+#                             assistant (Gemini, voice search) working, which closes at once with Google's home off
 #   --restore-google-home     only turn Google TV's home screen and setup assistant back on, and stop
 # Examples:
 #   ./install.sh 192.168.1.50 --replace-google-home
@@ -118,9 +119,12 @@ fi
 # Let XELEO install its own updates from GitHub (Android still asks for the OK on screen each time).
 "${A[@]}" appops set com.xeleo.tv REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 "${A[@]}" input keyevent KEYCODE_HOME
+# With Google's home screen left on, that key (from adb it skips XELEO's service) lands there: XELEO goes on top.
+"${A[@]}" am start -n com.xeleo.tv/.HomeActivity >/dev/null 2>&1 || true
 HOME_NOW=$("${A[@]}" cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)
 echo "XELEO TV installed. Home is now: $HOME_NOW"
 case "$HOME_NOW" in
   com.xeleo.tv/*) ;;
-  *) echo "The Home button still opens another app: run again with --replace-google-home." ;;
+  *) echo "Google's home screen is still on: XELEO keeps the Home button through its helper service, and the"
+     echo "assistant (Gemini) keeps working. To turn Google's off instead, run again with --replace-google-home." ;;
 esac

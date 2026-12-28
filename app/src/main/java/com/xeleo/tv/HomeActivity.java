@@ -81,7 +81,7 @@ public class HomeActivity extends Activity {
     private GridLayout appsGrid;
     private TextView appsHint;
     /** The En vivo tab, shown only while it is on (Quick settings > En vivo). */
-    private TextView livePill;
+    private TextView livePill, geminiPill, geminiButton;
     /** The Ajustes tab; it gets a dot when there is an update (Updater). */
     private TextView settingsPill;
     private View firstCard;
@@ -102,6 +102,9 @@ public class HomeActivity extends Activity {
     private final List<App> apps = new ArrayList<>();
     /** The apps on Home, in order (AppOrder); the rest are only in Todas las apps. */
     private final List<App> home = new ArrayList<>();
+    /** Apps taken out of Todas las apps (hold OK > Ocultar); "Ver ocultas", the last cell, shows them again. */
+    private Set<String> hiddenApps = new HashSet<>();
+    private boolean showHidden;
     /** The card being moved (hold OK on a card in the row), or null. */
     private View moving;
     /** False until the release of the long press that started moving, which must not put the card down. */
@@ -314,6 +317,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        XeleoService.homeShown();
         loadApps();
         buildRow();
         buildRecents();
@@ -322,6 +326,11 @@ public class HomeActivity extends Activity {
         refreshSports();
         brandName.setText(Profile.tvName(this));   // may have changed in Personalizar
         livePill.setVisibility(Live.enabled(this) ? View.VISIBLE : View.GONE);
+        // Gemini's tab and button, for whoever doesn't use it (Personalizar).
+        geminiPill.setVisibility(Profile.geminiShown(this) ? View.VISIBLE : View.GONE);
+        geminiButton.setVisibility(Profile.geminiShown(this) ? View.VISIBLE : View.GONE);
+        // With a tab gone, ▶ from the one before it could land on an app behind the bar instead of on Ajustes.
+        Rows.chain((ViewGroup) geminiPill.getParent());
         if (tab == TAB_LIVE && !Live.enabled(this)) selectTab(TAB_HOME);   // switched off meanwhile
         else if (tab == TAB_LIVE && liveView != null) liveView.open();
         Live.prefetch(this);   // so En vivo opens with the guide already there
@@ -416,7 +425,14 @@ public class HomeActivity extends Activity {
         LinearLayout.LayoutParams gaplp = new LinearLayout.LayoutParams(1, dp(18));
         gaplp.setMargins(dp(6), 0, dp(6), 0);
         pills.addView(gap, gaplp);
-        pills.addView(pill("Gemini", -1, v -> openAssistant()));
+        TextView gemini = pill("Gemini", -1, v -> openAssistant());
+        geminiPill = gemini;
+        // Its sparkle, as Google's home screen shows it; in colour, so it reads on the pill focused or not.
+        android.graphics.drawable.Drawable spark = new SparkleDrawable();
+        spark.setBounds(0, 0, dp(15), dp(15));
+        gemini.setCompoundDrawables(spark, null, null, null);
+        gemini.setCompoundDrawablePadding(dp(7));
+        pills.addView(gemini);
         settingsPill = pill("Ajustes", -1, v -> openQuickSettings());
         pills.addView(settingsPill);
         Rows.fence(pills);   // ◀ on Inicio and ▶ on Ajustes stay in the bar
@@ -586,7 +602,12 @@ public class HomeActivity extends Activity {
         bar.setGravity(Gravity.CENTER);
         bar.setPadding(0, dp(8), 0, dp(6));
         bar.addView(glassButton(R.drawable.ic_apps, "Todas las apps", v -> openApps()));
-        bar.addView(glassButton(R.drawable.ic_sparkle, "Gemini", v -> openAssistant()));
+        geminiButton = glassButton(R.drawable.ic_sparkle, "Gemini", v -> openAssistant());
+        // The same sparkle as the tab's, in colour (it isn't tinted with the label, as the other icons are).
+        Drawable spark = new SparkleDrawable();
+        spark.setBounds(0, 0, dp(18), dp(18));
+        geminiButton.setCompoundDrawables(spark, null, null, null);
+        bar.addView(geminiButton);
         wallpaperButton = glassButton(R.drawable.ic_picture, "Fondo: Auto", v -> cycleWallpaper());
         bar.addView(wallpaperButton);
         bar.addView(glassButton(R.drawable.ic_settings, "Ajustes", v -> openQuickSettings()));
@@ -682,6 +703,9 @@ public class HomeActivity extends Activity {
         Bitmap bmp = Scenery.paint(phase, kind, w, h, false, noSun);   // stars and clouds move in AmbientView
         ImageView in = showingA ? backB : backA, out = showingA ? backA : backB;
         in.setImageBitmap(bmp);
+        // A cross-fade still running (two repaints close together) would end by fading the new landscape out: black.
+        in.animate().cancel();
+        out.animate().cancel();
         // The old landscape is let go once the new one covers it: two full-screen pictures only while they cross.
         if (animate) {
             in.animate().alpha(1f).setDuration(1500).start();
@@ -778,6 +802,9 @@ public class HomeActivity extends Activity {
         String logo = team == null ? "" : team.logo, league = team == null ? "" : team.league;
         String teamId = team == null ? "" : team.id;
         int color = team == null ? 0xFF5E6874 : team.color, alt = team == null ? Color.WHITE : team.alt;
+        // Scores hidden (Deportes): a win isn't announced; a game on shows as live, without its score.
+        boolean hideScores = Sports.hideScores(this);
+        if (hideScores && m == GameDay.Moment.WON) m = GameDay.Moment.NONE;
         if (m == GameDay.Moment.WON && preview == null) {
             GameDay.rememberWin(this, game, team);
             // A win gets confetti once per game, the first time Home shows the final.
@@ -786,7 +813,7 @@ public class HomeActivity extends Activity {
                 seen.edit().putString("celebrated", game.id).apply();
                 confetti.burst(color, team.alt);
             }
-        } else if (mine == null && preview == null && Sports.enabled(this)) {
+        } else if (mine == null && preview == null && Sports.enabled(this) && !hideScores) {
             // After midnight the scoreboard no longer has last night's win: it stays until the morning.
             GameDay.Win win = GameDay.lastWin(this);
             if (win != null) {
@@ -913,6 +940,7 @@ public class HomeActivity extends Activity {
         }
         for (App a : all) if (!apps.contains(a)) apps.add(a);
         AppOrder.apply(this, apps, a -> a.pkg);
+        hiddenApps = AppOrder.hidden(this);
         home.clear();
         List<String> saved = AppOrder.home(this);
         if (saved == null) {
@@ -921,6 +949,7 @@ public class HomeActivity extends Activity {
         } else {
             for (String pkg : saved) for (App a : apps) if (a.pkg.equals(pkg)) home.add(a);
         }
+        home.removeIf(a -> hiddenApps.contains(a.pkg));
     }
 
     private void saveHome() {
@@ -1018,7 +1047,7 @@ public class HomeActivity extends Activity {
     private void buildRecents() {
         recentsRow.removeAllViews();
         Set<String> launchable = new HashSet<>();
-        for (App a : apps) launchable.add(a.pkg);
+        for (App a : apps) if (!hiddenApps.contains(a.pkg)) launchable.add(a.pkg);
         List<String> recent = Recents.list(this, launchable, 4);
         if (recent.isEmpty()) {
             recentsRow.setVisibility(View.GONE);
@@ -1174,11 +1203,17 @@ public class HomeActivity extends Activity {
         head.addView(name);
         card.addView(head);
         long opened = android.os.SystemClock.uptimeMillis();
-        boolean home = onHome(app);
-        View first = menuItem(card, home ? "Quitar del inicio" : "Poner en inicio", opened, () -> {
+        boolean home = onHome(app), hidden = hiddenApps.contains(app.pkg);
+        View first = hidden ? null : menuItem(card, home ? "Quitar del inicio" : "Poner en inicio", opened, () -> {
             d.dismiss();
             toggleHome(app);
         });
+        // Out of Todas las apps (and Home and Recientes) without uninstalling it: the ones never opened from here.
+        View hide = menuItem(card, hidden ? "Mostrar otra vez" : "Ocultar", opened, () -> {
+            d.dismiss();
+            toggleHidden(app);
+        });
+        if (first == null) first = hide;
         menuItem(card, "Forzar detención", opened, () -> {
             d.dismiss();
             android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
@@ -1205,7 +1240,31 @@ public class HomeActivity extends Activity {
         d.setContentView(card, new ViewGroup.LayoutParams(dp(300), -2));
         if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         d.show();
-        first.post(first::requestFocus);
+        View focus = first;
+        focus.post(focus::requestFocus);
+    }
+
+    /** Hides the app from Todas las apps, Home and Recientes, or brings it back; it stays installed. */
+    private void toggleHidden(App app) {
+        boolean was = hiddenApps.contains(app.pkg);
+        if (was) hiddenApps.remove(app.pkg);
+        else hiddenApps.add(app.pkg);
+        AppOrder.saveHidden(this, hiddenApps);
+        if (!was && home.removeIf(a -> a.pkg.equals(app.pkg))) saveHome();
+        if (hiddenApps.isEmpty()) showHidden = false;
+        buildRow();
+        buildRecents();
+        buildGrid();
+        appsHint.setText((was ? "Se muestra otra vez: " : "Se ocultó: ") + app.label
+                + (was ? "" : "  ·  Al final de la lista puedes verlas"));
+        // The focus stays where the app was (or on the app, if it is still in sight).
+        View target = null;
+        for (int i = 0; i < appsGrid.getChildCount(); i++) {
+            View c = appsGrid.getChildAt(i);
+            if (c.getTag() instanceof App && ((App) c.getTag()).pkg.equals(app.pkg)) target = c;
+        }
+        if (target == null && appsGrid.getChildCount() > 0) target = appsGrid.getChildAt(appsGrid.getChildCount() - 1);
+        if (target != null) target.requestFocus();
     }
 
     /** One row of the app menu; it ignores the release of the long press that opened the menu. */
@@ -1247,7 +1306,7 @@ public class HomeActivity extends Activity {
         appsHint.setText((was ? "Se quitó del inicio: " : "Se agregó al inicio: ") + app.label);
         for (int i = 0; i < appsGrid.getChildCount(); i++) {
             View c = appsGrid.getChildAt(i);
-            if (((App) c.getTag()).pkg.equals(app.pkg)) c.requestFocus();
+            if (c.getTag() instanceof App && ((App) c.getTag()).pkg.equals(app.pkg)) c.requestFocus();
         }
     }
 
@@ -1321,8 +1380,13 @@ public class HomeActivity extends Activity {
 
     private void buildGrid() {
         appsGrid.removeAllViews();
-        for (App app : apps) {
+        // Hidden apps go last and dimmed, and only while "Ver ocultas" is on.
+        List<App> shown = new ArrayList<>();
+        for (App app : apps) if (!hiddenApps.contains(app.pkg)) shown.add(app);
+        if (showHidden) for (App app : apps) if (hiddenApps.contains(app.pkg)) shown.add(app);
+        for (App app : shown) {
             View c = card(app, 150, 84);
+            if (hiddenApps.contains(app.pkg)) c.setAlpha(0.45f);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = dp(150);
             lp.height = dp(84);
@@ -1330,6 +1394,38 @@ public class HomeActivity extends Activity {
             if (onHome(app)) markOnHome((FrameLayout) c);
             appsGrid.addView(c, lp);
         }
+        if (hiddenApps.isEmpty()) return;
+        int n = 0;
+        for (App app : apps) if (hiddenApps.contains(app.pkg)) n++;
+        if (n == 0) return;   // hidden ones that were uninstalled since
+        TextView more = text(13, TEXT, medium);
+        more.setText(showHidden ? "Dejar de ver\nlas ocultas" : "Ver ocultas (" + n + ")");
+        more.setGravity(Gravity.CENTER);
+        more.setFocusable(true);
+        more.setClickable(true);
+        more.setBackground(hiddenCell(false));
+        more.setOnFocusChangeListener((v, f) -> {
+            v.setBackground(hiddenCell(f));
+            ((TextView) v).setTextColor(f ? FOCUS_TEXT : TEXT);
+        });
+        more.setOnClickListener(v -> {
+            showHidden = !showHidden;
+            buildGrid();
+            appsGrid.getChildAt(appsGrid.getChildCount() - 1).requestFocus();
+        });
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = dp(150);
+        lp.height = dp(84);
+        lp.setMargins(dp(9), dp(10), dp(9), dp(10));
+        appsGrid.addView(more, lp);
+    }
+
+    private GradientDrawable hiddenCell(boolean focused) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(focused ? FOCUS_BG : 0x1FFFFFFF);
+        bg.setStroke(focused ? 0 : 1, GLASS_EDGE);
+        return bg;
     }
 
     /** A small check in the corner of the apps that are on Home, under the focus frame. */
@@ -1369,6 +1465,14 @@ public class HomeActivity extends Activity {
     }
 
     private void openAssistant() {
+        // Google TV's assistant turns away ACTION_ASSIST from an app it doesn't know ("Untrusted caller") without a
+        // word, so the system is asked to show it, as the remote's microphone does; the intents are for older TVs.
+        XeleoService.assistantAsked();
+        XeleoService.assistantNotice(this);
+        try {
+            if (showAssist(null)) return;
+        } catch (RuntimeException ignored) {
+        }
         Intent[] tries = {
                 new Intent(Intent.ACTION_ASSIST),
                 new Intent(RecognizerIntent.ACTION_WEB_SEARCH),
@@ -1425,7 +1529,22 @@ public class HomeActivity extends Activity {
         }
     }
 
-    /** A four-point sparkle in Google's blue to purple to rose, next to the name. */
+    /** A four-point sparkle in Google's blue to purple to rose, in a w by h box. */
+    private static void sparkle(Path path, Paint paint, int w, int h) {
+        float s = Math.min(w, h), cx = w / 2f, cy = h / 2f, r = s / 2f, k = 0.1f * s;
+        path.reset();
+        path.moveTo(cx, cy - r);
+        path.cubicTo(cx + k * 0.6f, cy - r * 0.45f, cx + r * 0.45f, cy - k * 0.6f, cx + r, cy);
+        path.cubicTo(cx + r * 0.45f, cy + k * 0.6f, cx + k * 0.6f, cy + r * 0.45f, cx, cy + r);
+        path.cubicTo(cx - k * 0.6f, cy + r * 0.45f, cx - r * 0.45f, cy + k * 0.6f, cx - r, cy);
+        path.cubicTo(cx - r * 0.45f, cy - k * 0.6f, cx - k * 0.6f, cy - r * 0.45f, cx, cy - r);
+        path.close();
+        paint.setShader(new android.graphics.LinearGradient(0, h, w, 0,
+                new int[]{0xFF4285F4, 0xFF9B72CB, 0xFFD96570}, new float[]{0.1f, 0.55f, 0.95f},
+                android.graphics.Shader.TileMode.CLAMP));
+    }
+
+    /** The sparkle next to the name. */
     private static final class SparkleView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
@@ -1436,22 +1555,46 @@ public class HomeActivity extends Activity {
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float s = Math.min(w, h), cx = w / 2f, cy = h / 2f, r = s / 2f, k = 0.1f * s;
-            path.reset();
-            path.moveTo(cx, cy - r);
-            path.cubicTo(cx + k * 0.6f, cy - r * 0.45f, cx + r * 0.45f, cy - k * 0.6f, cx + r, cy);
-            path.cubicTo(cx + r * 0.45f, cy + k * 0.6f, cx + k * 0.6f, cy + r * 0.45f, cx, cy + r);
-            path.cubicTo(cx - k * 0.6f, cy + r * 0.45f, cx - r * 0.45f, cy + k * 0.6f, cx - r, cy);
-            path.cubicTo(cx - r * 0.45f, cy - k * 0.6f, cx - k * 0.6f, cy - r * 0.45f, cx, cy - r);
-            path.close();
-            paint.setShader(new android.graphics.LinearGradient(0, h, w, 0,
-                    new int[]{0xFF4285F4, 0xFF9B72CB, 0xFFD96570}, new float[]{0.1f, 0.55f, 0.95f},
-                    android.graphics.Shader.TileMode.CLAMP));
+            sparkle(path, paint, w, h);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             canvas.drawPath(path, paint);
+        }
+    }
+
+    /** The same sparkle as an icon, for the Gemini pill. */
+    private static final class SparkleDrawable extends android.graphics.drawable.Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+
+        @Override
+        protected void onBoundsChange(android.graphics.Rect b) {
+            sparkle(path, paint, b.width(), b.height());
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            canvas.save();
+            canvas.translate(getBounds().left, getBounds().top);
+            canvas.drawPath(path, paint);
+            canvas.restore();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+            paint.setColorFilter(filter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
         }
     }
 }

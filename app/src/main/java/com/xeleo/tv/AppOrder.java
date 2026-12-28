@@ -40,6 +40,17 @@ final class AppOrder {
         return saved == null ? null : new ArrayList<>(Arrays.asList(TextUtils.split(saved, ",")));
     }
 
+    /** The apps hidden from Todas las apps (they stay installed). */
+    static java.util.Set<String> hidden(Context context) {
+        String saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("hidden", "");
+        return new java.util.HashSet<>(Arrays.asList(TextUtils.split(saved, ",")));
+    }
+
+    static void saveHidden(Context context, java.util.Set<String> packages) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("hidden", TextUtils.join(",", packages)).apply();
+    }
+
     static void saveHome(Context context, List<String> packages) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(HOME, TextUtils.join(",", packages)).apply();

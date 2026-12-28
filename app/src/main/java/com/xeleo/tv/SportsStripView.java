@@ -118,6 +118,7 @@ final class SportsStripView extends HorizontalScrollView {
         for (Sports.Game g : games) {
             key.append('|').append(g.id).append(g.state).append(g.detail).append(g.home.score).append('-').append(g.away.score);
         }
+        key.append(Sports.hideScores(getContext()) ? "|hidden" : "");
         if (key.toString().equals(shown) && row.getChildCount() > 0) {
             setVisibility(games.isEmpty() && !anyUpcoming ? GONE : VISIBLE);
             return;
@@ -217,7 +218,7 @@ final class SportsStripView extends HorizontalScrollView {
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
         mid.setPadding(dp(8), 0, dp(8), 0);
         TextView score = text(14, 0xFFFFFFFF, medium);
-        boolean started = g.live() || g.done();
+        boolean started = (g.live() || g.done()) && !Sports.hideScores(getContext());
         score.setText(started ? g.away.abbr + "  " + g.away.score + " – " + g.home.score + "  " + g.home.abbr
                 : g.away.abbr + "  @  " + g.home.abbr);
         mid.addView(score);

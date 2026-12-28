@@ -265,6 +265,14 @@ final class Sports {
         return prefs(c).getBoolean("alerts", true);
     }
 
+    /**
+     * No scores on Home, in the alerts or on the screensaver, for whoever watches the game later: the games still
+     * show, with their time and state. A game's own panel (OK on it) keeps its score.
+     */
+    static boolean hideScores(Context c) {
+        return prefs(c).getBoolean("hide_scores", false);
+    }
+
 
     static void set(Context c, String key, Object value) {
         SharedPreferences.Editor e = prefs(c).edit();

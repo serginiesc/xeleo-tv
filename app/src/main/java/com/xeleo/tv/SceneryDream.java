@@ -155,7 +155,9 @@ public class SceneryDream extends DreamService {
                 return;
             }
             Sports.Team me = mine.side(abbr), them = mine.other(abbr);
-            game.setText(mine.live() || mine.done()
+            game.setText(Sports.hideScores(this) && (mine.live() || mine.done())
+                    ? Sports.teamShort(this) + " vs " + them.shortName + "  ·  " + mine.detail
+                    : mine.live() || mine.done()
                     ? me.abbr + "  " + me.score + " – " + them.score + "  " + them.abbr + "  ·  " + mine.detail
                     : "Hoy: " + Sports.teamShort(this) + " vs " + them.shortName + "  ·  " + Sports.when(this, mine.start));
             game.setVisibility(View.VISIBLE);

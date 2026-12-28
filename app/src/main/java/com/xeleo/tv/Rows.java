@@ -27,4 +27,21 @@ final class Rows {
         first.setNextFocusLeftId(first.getId());
         last.setNextFocusRightId(last.getId());
     }
+
+    /**
+     * ◀ ▶ go from each item in sight to the one next to it, and stop at the ends: for a row with gaps (a hidden
+     * item), where the focus search could pick something else lying nearer in that direction.
+     */
+    static void chain(ViewGroup row) {
+        View prev = null;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (!v.isFocusable() || v.getVisibility() != View.VISIBLE) continue;
+            if (v.getId() == View.NO_ID) v.setId(View.generateViewId());
+            v.setNextFocusLeftId(prev == null ? v.getId() : prev.getId());
+            v.setNextFocusRightId(v.getId());
+            if (prev != null) prev.setNextFocusRightId(v.getId());
+            prev = v;
+        }
+    }
 }

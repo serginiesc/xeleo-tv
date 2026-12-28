@@ -32,6 +32,13 @@
         <intent><action android:name="android.settings.APPLICATION_SETTINGS" /></intent>
         <!-- Android TV's classic launcher: where it is, XeleoService times the Home key itself. -->
         <package android:name="com.google.android.tvlauncher" />
+        <!-- Google TV's home screen: turned off, its assistant (Gemini) doesn't work, and Home says so. -->
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <!-- Which home screen Android sends Home to: where it is Google's, XeleoService keeps Home for XELEO. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application

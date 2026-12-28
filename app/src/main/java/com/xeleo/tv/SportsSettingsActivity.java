@@ -161,6 +161,15 @@ public class SportsSettingsActivity extends Activity {
                 + "Apágalos si lo ves por una señal con retraso y no quieres enterarte antes.");
         note.setPadding(dp(2), dp(4), 0, dp(10));
         card.addView(note);
+        row("Marcadores", Sports.hideScores(this) ? "Ocultos" : "Visibles", v -> {
+            Sports.set(this, "hide_scores", !Sports.hideScores(this));
+            refresh(0);
+        });
+        TextView scoresNote = text(11, TEXT_DIM, regular);
+        scoresNote.setText("Ocultos: el inicio, los avisos y el protector no dicen cómo va ni cómo quedó, por si lo "
+                + "ves después. El panel del partido (OK sobre él) sí lo muestra.");
+        scoresNote.setPadding(dp(2), dp(4), 0, dp(10));
+        card.addView(scoresNote);
         TextView source = text(10, 0x99C4C7C5, regular);
         source.setText("Datos: ESPN");
         card.addView(source);
