@@ -1,6 +1,7 @@
 package com.xeleo.tv;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -427,6 +428,25 @@ final class LiveView extends FrameLayout {
             lp.rightMargin = dp(8);
             chipsLine.addView(chip, lp);
             chips.put(key, chip);
+        }
+        // The TV maker's own free channels (TCL Channel), where the TV has them: a way in, last in the line.
+        Intent own = getContext().getPackageManager().getLeanbackLaunchIntentForPackage("com.tcl.waterfall.overseas");
+        if (own != null) {
+            TextView chip = text(13, TEXT, medium);
+            chip.setText("TCL Channel  ↗");
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(14), 0, dp(14), 0);
+            chip.setFocusable(true);
+            chip.setId(View.generateViewId());
+            styleChip(chip, false, false);
+            chip.setOnFocusChangeListener((v, f) -> styleChip(chip, f, false));
+            chip.setOnClickListener(v -> {
+                try {
+                    getContext().startActivity(own.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException ignored) {
+                }
+            });
+            chipsLine.addView(chip, new LinearLayout.LayoutParams(-2, dp(32)));
         }
         Rows.fence(chipsLine);
     }

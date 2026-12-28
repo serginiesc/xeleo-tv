@@ -34,6 +34,8 @@
         <package android:name="com.google.android.tvlauncher" />
         <!-- Google TV's home screen: turned off, its assistant (Gemini) doesn't work, and Home says so. -->
         <package android:name="com.google.android.apps.tv.launcherx" />
+        <!-- The TV's own inputs bar (TCL), opened from quick settings' Entradas. -->
+        <intent><action android:name="com.android.tv.action.VIEW_INPUTS" /></intent>
         <!-- Which home screen Android sends Home to: where it is Google's, XeleoService keeps Home for XELEO. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

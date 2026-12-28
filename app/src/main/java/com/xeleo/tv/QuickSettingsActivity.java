@@ -90,7 +90,12 @@ public class QuickSettingsActivity extends Activity {
         View first;
         if (tv) {
             first = addTile(tiles, R.drawable.ic_input, "Entradas", null, null);
-            first.setOnClickListener(v -> showInputs(inputs));
+            // The TV's own inputs bar where it has one (TCL's adds AirPlay and the aerial); else XELEO's list.
+            Intent bar = TvInputs.ownBar(this);
+            first.setOnClickListener(v -> {
+                if (bar != null) open(bar);
+                else showInputs(inputs);
+            });
             addTile(tiles, R.drawable.ic_picture, "Imagen", null, new Intent(Settings.ACTION_DISPLAY_SETTINGS));
             addTile(tiles, R.drawable.ic_volume, "Salida de audio", "Sonido", new Intent(Settings.ACTION_SOUND_SETTINGS));
             addTile(tiles, R.drawable.ic_moon, "Protector", null, dream);
@@ -107,6 +112,13 @@ public class QuickSettingsActivity extends Activity {
         if (!tv) addTile(tiles, R.drawable.ic_apps, "Apps", null, new Intent(Settings.ACTION_APPLICATION_SETTINGS));
         addTile(tiles, R.drawable.ic_sports, "Deportes", !Sports.enabled(this) ? "Apagado"
                 : Sports.teamsLabel(this).isEmpty() ? "Encendido" : Sports.teamsLabel(this), new Intent(this, SportsSettingsActivity.class));
+        if (XeleoService.googlePanelThere(this)) {
+            // Google's panel has what XELEO can't reach: the house's devices (Google Home), cast, accounts.
+            View google = addTile(tiles, R.drawable.ic_home, "Google Home", "Panel de Google", null);
+            google.setOnClickListener(v -> {
+                if (XeleoService.googlePanel()) finish();
+            });
+        }
         View live = addTile(tiles, R.drawable.ic_live, "En vivo", Live.enabled(this) ? "Encendido" : "Apagado", null);
         live.setOnClickListener(v -> {
             Live.setEnabled(this, !Live.enabled(this));

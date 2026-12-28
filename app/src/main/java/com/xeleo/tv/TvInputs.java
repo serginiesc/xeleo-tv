@@ -32,6 +32,16 @@ final class TvInputs {
     private TvInputs() {}
 
     /** The inputs a device can be plugged into; empty on a box without any. */
+    /** The TV's own inputs bar where it has one (TCL's adds AirPlay and the aerial), or null. */
+    static android.content.Intent ownBar(Context c) {
+        android.content.Intent bar = new android.content.Intent("com.android.tv.action.VIEW_INPUTS");
+        android.content.pm.ResolveInfo own = c.getPackageManager().resolveActivity(bar,
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        boolean there = own != null && own.activityInfo != null && !"android".equals(own.activityInfo.packageName)
+                && !c.getPackageName().equals(own.activityInfo.packageName);
+        return there ? bar.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) : null;
+    }
+
     static List<Input> list(Context c) {
         List<Input> out = new ArrayList<>();
         if (preview) {

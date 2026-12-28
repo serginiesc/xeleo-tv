@@ -22,6 +22,24 @@ final class Scenery {
 
     enum Phase { DAWN, DAY, SUNSET, NIGHT }
 
+    /**
+     * The photograph for a time of day (CC0, see res/drawable-nodpi), no bigger than the screen and at two bytes a
+     * pixel: 4 MB at 1080p, drawn once. Null if it can't be read; the painted landscape is used then.
+     */
+    static Bitmap photo(android.content.Context c, Phase phase, int w) {
+        int id = phase == Phase.DAWN ? R.drawable.foto_dawn : phase == Phase.DAY ? R.drawable.foto_day
+                : phase == Phase.SUNSET ? R.drawable.foto_sunset : R.drawable.foto_night;
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inPreferredConfig = Bitmap.Config.RGB_565;
+        o.inScaled = false;
+        o.inSampleSize = w <= 1000 ? 2 : 1;
+        try {
+            return android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
+    }
+
     /** The weather drawn into the landscape. Rain, snow and lightning also move (PrecipView). */
     enum Kind { CLEAR, CLOUDY, OVERCAST, FOG, RAIN, STORM, SNOW }
 

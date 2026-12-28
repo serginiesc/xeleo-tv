@@ -185,7 +185,7 @@ Si prefieres apagarlo, agrega `--replace-google-home`: apaga el inicio de Google
 Inicio, pantalla negra, y en el Chromecast la Depuración inalámbrica se cae antes de terminar). A cambio, Gemini
 y la voz dejan de funcionar. `./install.sh <tele> --restore-google-home` los regresa.
 
-Antes de instalar guarda tus ajustes en `respaldo-tv-<IP>.json` y, si tuvo que instalar desde cero (por ejemplo,
+Antes de instalar guarda tus ajustes en `respaldo-tv-<serie>.json` y, si tuvo que instalar desde cero (por ejemplo,
 si la versión anterior estaba firmada con otra llave), los regresa solo. También sirve con el emulador:
 `./install.sh emulator-5554`. Las versiones que compila van firmadas con la llave de XELEO TV si existe
 `keystore.properties` (no está en el repo); si no, con la llave de depuración de tu computadora.

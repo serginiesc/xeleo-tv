@@ -66,6 +66,15 @@ final class Profile {
         prefs(c).edit().putBoolean("gemini", on).apply();
     }
 
+    /** A photograph for the time of day in the painted landscape's place (the Fondo button's "Foto"). */
+    static boolean photoBackdrop(Context c) {
+        return !Perf.light(c) && prefs(c).getBoolean("photo", false);
+    }
+
+    static void setPhotoBackdrop(Context c, boolean on) {
+        prefs(c).edit().putBoolean("photo", on).apply();
+    }
+
     static void save(Context c, String tvName, String userName) {
         prefs(c).edit().putString("tv_name", tvName.trim()).putString("user_name", userName.trim()).apply();
     }

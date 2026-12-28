@@ -69,6 +69,7 @@ public class HomeActivity extends Activity {
     private boolean showingA = true;
     private Scenery.Phase shownPhase;
     private Scenery.Kind shownKind;
+    private boolean shownPhoto;
     private PrecipView precip;
     private AmbientView ambient;
     /** null follows the clock; otherwise the phase picked with the Fondo button. */
@@ -610,6 +611,16 @@ public class HomeActivity extends Activity {
         bar.addView(geminiButton);
         wallpaperButton = glassButton(R.drawable.ic_picture, "Fondo: Auto", v -> cycleWallpaper());
         bar.addView(wallpaperButton);
+        // A TV with its own inputs bar (TCL): HDMI, aerial and AirPlay one press away.
+        Intent inputs = TvInputs.ownBar(this);
+        if (inputs != null) {
+            bar.addView(glassButton(R.drawable.ic_input, "Entradas", v -> {
+                try {
+                    startActivity(inputs);
+                } catch (RuntimeException ignored) {
+                }
+            }));
+        }
         bar.addView(glassButton(R.drawable.ic_settings, "Ajustes", v -> openQuickSettings()));
         return bar;
     }
@@ -678,12 +689,14 @@ public class HomeActivity extends Activity {
         // Game day's drawn stadium lights up with the evening.
         backdrop.setGlow(phase == Scenery.Phase.NIGHT ? 1f : phase == Scenery.Phase.SUNSET ? 0.6f : 0f);
         ambient.setScene(phase, kind);
+        boolean photo = pinnedPhase == null && Profile.photoBackdrop(this);
+        ambient.setVisibility(photo ? View.INVISIBLE : View.VISIBLE);   // the painted sky's sun, stars and clouds
         if (moving == null) {
-            phaseLabel.setText("Fondo " + (pinnedPhase == null ? "automático" : "fijo") + "  ·  " + Scenery.label(phase)
+            phaseLabel.setText("Fondo " + (photo ? "foto" : pinnedPhase == null ? "automático" : "fijo") + "  ·  " + Scenery.label(phase)
                     + (kind == Scenery.Kind.CLEAR ? "" : "  ·  " + Scenery.label(kind)));
         }
         if (wallpaperButton != null) {
-            wallpaperButton.setText(pinnedPhase == null ? "Fondo: Auto" : "Fondo: " + Scenery.label(pinnedPhase));
+            wallpaperButton.setText(photo ? "Fondo: Foto" : pinnedPhase == null ? "Fondo: Auto" : "Fondo: " + Scenery.label(pinnedPhase));
             styleGlassButton(wallpaperButton, wallpaperButton.hasFocus());
         }
         // The season's theme, unless your team plays (game day goes first); one that only decorates stays on with it.
@@ -694,15 +707,21 @@ public class HomeActivity extends Activity {
         // On game day the sun would show through the photo; on Halloween the theme brings its own big moon, and on
         // Día de Muertos it would peek out behind the papel picado.
         boolean noSun = heroMoment != GameDay.Moment.NONE || !noTheme(season);
-        if (phase == shownPhase && kind == shownKind && noSun == shownNoSun) return;
+        if (phase == shownPhase && kind == shownKind && noSun == shownNoSun && photo == shownPhoto) return;
+        shownPhoto = photo;
         shownPhase = phase;
         shownKind = kind;
         shownNoSun = noSun;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
-        Bitmap bmp = Scenery.paint(phase, kind, w, h, false, noSun);   // stars and clouds move in AmbientView
+        Bitmap bmp = photo ? Scenery.photo(this, phase, w) : null;
+        boolean shot = bmp != null;
+        if (bmp == null) bmp = Scenery.paint(phase, kind, w, h, false, noSun);   // stars and clouds move in AmbientView
         ImageView in = showingA ? backB : backA, out = showingA ? backA : backB;
         in.setImageBitmap(bmp);
+        // A photograph is brighter and busier than the painted hills: dimmed a little, so the text stays readable.
+        if (shot) in.setColorFilter(0x38000000);
+        else in.clearColorFilter();
         // A cross-fade still running (two repaints close together) would end by fading the new landscape out: black.
         in.animate().cancel();
         out.animate().cancel();
@@ -724,10 +743,14 @@ public class HomeActivity extends Activity {
     }
 
     private void cycleWallpaper() {
+        // Auto, the four painted ones, then Foto (a photograph by the hour; not on a small TV), and round again.
         Scenery.Phase[] all = Scenery.Phase.values();
-        if (pinnedPhase == null) pinnedPhase = all[0];
-        else if (pinnedPhase.ordinal() == all.length - 1) pinnedPhase = null;
-        else pinnedPhase = all[pinnedPhase.ordinal() + 1];
+        if (pinnedPhase == null && Profile.photoBackdrop(this)) Profile.setPhotoBackdrop(this, false);
+        else if (pinnedPhase == null) pinnedPhase = all[0];
+        else if (pinnedPhase.ordinal() == all.length - 1) {
+            pinnedPhase = null;
+            Profile.setPhotoBackdrop(this, !Perf.light(this));
+        } else pinnedPhase = all[pinnedPhase.ordinal() + 1];
         updateScenery(true);
     }
 

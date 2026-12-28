@@ -64,13 +64,18 @@ fi
 command -v cygpath >/dev/null && APK=$(cygpath -w "$APK")   # Git Bash: adb.exe wants a Windows path
 
 PKG=com.xeleo.tv
-# This TV's settings, kept next to this script (not in git); by IP only, as Wireless debugging's port changes.
+# This TV's settings, kept next to this script (not in git), named by the TV's serial number: the router can hand
+# its IP to another TV, and by IP that one would get these settings on a fresh install.
 NAME="${DEV%%:*}"
-BACKUP="respaldo-tv-${NAME//./_}.json"
-OLD="respaldo-tv-${NAME//./_}_5555.json"   # its name before, with the port
-[ -f "$BACKUP" ] || [ ! -f "$OLD" ] || mv "$OLD" "$BACKUP"
+BYIP="respaldo-tv-${NAME//./_}.json"   # its name before
+SERIAL=$("${A[@]}" getprop ro.serialno 2>/dev/null | tr -cd 'A-Za-z0-9')
+if [ -n "$SERIAL" ]; then BACKUP="respaldo-tv-$SERIAL.json"; else BACKUP="$BYIP"; fi
 REMOTE="/sdcard/Android/data/$PKG/files/xeleo-respaldo.json"
 installed() { "${A[@]}" pm list packages "$PKG" | grep -q "package:$PKG\$"; }
+if ! installed && [ ! -f "$BACKUP" ] && [ -f "$BYIP" ]; then
+  echo "There is an older backup named by IP ($BYIP); it may be another TV's, so it is not restored."
+  echo "If it is this TV's, rename it to $BACKUP and run again."
+fi
 
 # Save the TV's settings first, so a fresh install (or one with a new signing key) gets them back.
 if installed; then
@@ -120,6 +125,7 @@ fi
 "${A[@]}" appops set com.xeleo.tv REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 "${A[@]}" input keyevent KEYCODE_HOME
 # With Google's home screen left on, that key (from adb it skips XELEO's service) lands there: XELEO goes on top.
+sleep 2   # or Google's, still opening, ends up on top
 "${A[@]}" am start -n com.xeleo.tv/.HomeActivity >/dev/null 2>&1 || true
 HOME_NOW=$("${A[@]}" cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)
 echo "XELEO TV installed. Home is now: $HOME_NOW"

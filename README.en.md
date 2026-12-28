@@ -188,7 +188,7 @@ To turn it off instead, add `--replace-google-home`: it turns off Google's home 
 and on the Chromecast Wireless debugging drops before the rest is done). In exchange, Gemini and voice stop
 working. `./install.sh <tv> --restore-google-home` turns them back on.
 
-Before installing it saves your settings to `respaldo-tv-<IP>.json` and, if it had to install from scratch (for
+Before installing it saves your settings to `respaldo-tv-<serial>.json` and, if it had to install from scratch (for
 example, if the previous version was signed with another key), puts them back by itself. It also works with the
 emulator: `./install.sh emulator-5554`. The builds it makes are signed with the XELEO TV key if
 `keystore.properties` exists (it isn't in the repo); otherwise, with your computer's debug key.

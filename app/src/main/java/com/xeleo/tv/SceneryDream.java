@@ -137,12 +137,15 @@ public class SceneryDream extends DreamService {
         Scenery.Kind k = Weather.kind();
         precip.setKind(k);
         ambient.setScene(p, k);
+        boolean photo = Profile.photoBackdrop(this);
+        ambient.setVisibility(photo ? View.INVISIBLE : View.VISIBLE);
         if (p == phase && k == kind) return;
         phase = p;
         kind = k;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int w = Math.max(dm.widthPixels, dm.heightPixels), h = Math.min(dm.widthPixels, dm.heightPixels);
-        Bitmap bmp = Scenery.paint(p, k, w, h, false);
+        Bitmap bmp = photo ? Scenery.photo(this, p, w) : null;
+        if (bmp == null) bmp = Scenery.paint(p, k, w, h, false);
         scenery.setImageBitmap(bmp);
     }
 

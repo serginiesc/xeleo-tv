@@ -144,9 +144,26 @@ public class XeleoService extends AccessibilityService {
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             return false;   // not a Google TV
         }
-        android.widget.Toast.makeText(c, "Gemini necesita el inicio de Google prendido. "
-                + "Vuelve a instalar XELEO con --restore-google-home.", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(c, "Gemini no puede contestar: el inicio de Google está apagado en esta tele. "
+                + "Se prende desde la computadora, instalando XELEO otra vez con --restore-google-home.",
+                android.widget.Toast.LENGTH_LONG).show();
         return true;
+    }
+
+    /** Whether Google's home screen is there and on: its panel (Google Home, Wi-Fi, Bluetooth) can be opened. */
+    static boolean googlePanelThere(android.content.Context c) {
+        try {
+            return running != null && c.getPackageManager().getApplicationInfo("com.google.android.apps.tv.launcherx", 0).enabled;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** Google's own panel, the one its home opens on a held Home; XELEO stays out of its way as with the assistant. */
+    static boolean googlePanel() {
+        if (running == null) return false;
+        assistantAsked();
+        return running.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
     }
 
     /** Home's Gemini button was pressed. */
@@ -217,6 +234,56 @@ public class XeleoService extends AccessibilityService {
         }
     }
 
+    // A held volume key. On some TVs (a TCL with its 100 steps) a key that passes through this service's filter
+    // isn't repeated by the system: one step a press. The first step is the system's; if the volume then stays put
+    // while the key is still down, the steps are made here until it is let go.
+    private int volumeDir;
+    private int volumeSeen;
+    private long volumeSince;
+    private final Runnable volumeCheck = () -> {
+        android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+        if (volumeDir == 0 || am == null || am.isVolumeFixed()) return;
+        // Moved on its own since the first step: this TV repeats the key itself.
+        if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) != volumeSeen) return;
+        handler.post(this.volumeStep);
+    };
+    private final Runnable volumeStep = new Runnable() {
+        @Override
+        public void run() {
+            android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+            // Ten seconds at most: a key-up that never arrives mustn't leave the volume climbing.
+            if (volumeDir == 0 || am == null || android.os.SystemClock.uptimeMillis() - volumeSince > 10_000) return;
+            try {
+                am.adjustSuggestedStreamVolume(volumeDir, android.media.AudioManager.USE_DEFAULT_STREAM_TYPE,
+                        android.media.AudioManager.FLAG_SHOW_UI);
+            } catch (RuntimeException ignored) {
+                return;
+            }
+            // A TV with few steps (an onn's 25) goes slower than one with a hundred: about three seconds end to end.
+            int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+            handler.postDelayed(this, Math.max(70, 3000 / max));
+        }
+    };
+
+    private void volumeHeld(int key, boolean down, int repeat) {
+        // The key's repeats may reach here (an onn) and still move nothing: whether the TV does the work is told
+        // by the volume itself, in volumeCheck, not by them.
+        if (down && repeat > 0) return;
+        handler.removeCallbacks(volumeCheck);
+        handler.removeCallbacks(volumeStep);
+        volumeDir = 0;
+        if (!down) return;   // let go
+        volumeDir = key == KeyEvent.KEYCODE_VOLUME_UP ? android.media.AudioManager.ADJUST_RAISE
+                : android.media.AudioManager.ADJUST_LOWER;
+        volumeSince = android.os.SystemClock.uptimeMillis();
+        // What the volume is once the press's own step is in; then, a moment later, whether it moved again.
+        handler.postDelayed(() -> {
+            android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+            if (am != null) volumeSeen = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        }, 200);
+        handler.postDelayed(volumeCheck, 750);
+    }
+
     /** The settings button on a TCL remote (RC902V): a key of TCL's own, which its system ignores without its launcher. */
     static final int TCL_SETTINGS = 4077;
 
@@ -227,6 +294,10 @@ public class XeleoService extends AccessibilityService {
         // so Google TV's own panel (which the onn would open, and which isn't there without its launcher) doesn't.
         int key = event.getKeyCode();
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            volumeHeld(key, down && !event.isCanceled(), event.getRepeatCount());
+            return false;   // the press itself stays the system's
+        }
         // Personalizar > Botones del control waiting for a button: it goes there, and does nothing else.
         RemoteKeys.Listener learn = RemoteKeys.learning;
         if (learn != null && !RemoteKeys.reserved(key)) {
